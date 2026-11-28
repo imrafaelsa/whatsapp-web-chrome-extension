@@ -1,0 +1,489 @@
+/* WhatsApp Web.js Manager - Recursos extras dentro do WhatsApp Web */
+/* Usa as variáveis e componentes de wa-folders.css (.wfx-layer, .wfx-dialog, .wfx-btn...). */
+
+.wfx-tools-header,
+.wfx-msg-tools,
+.wfx-msg-extra,
+.wfx-status-dl {
+    --wfx-fg: #111b21;
+    --wfx-muted: #667781;
+    --wfx-hover: #f5f6f6;
+    --wfx-border: #e9edef;
+    --wfx-chip-fg: #54656f;
+    --wfx-accent: #00a884;
+    --wfx-accent-fg: #ffffff;
+    --wfx-modal: #ffffff;
+    --wfx-extra-bg: rgba(0, 0, 0, 0.04);
+    --wfx-danger: #ea0038;
+    --wfx-shadow: 0 2px 5px rgba(11, 20, 26, 0.26), 0 2px 10px rgba(11, 20, 26, 0.16);
+}
+
+.wfx-tools-header[data-wfx-theme="dark"],
+.wfx-msg-tools[data-wfx-theme="dark"],
+.wfx-msg-extra[data-wfx-theme="dark"],
+.wfx-status-dl[data-wfx-theme="dark"] {
+    --wfx-fg: #e9edef;
+    --wfx-muted: #8696a0;
+    --wfx-hover: #202c33;
+    --wfx-border: #2a3942;
+    --wfx-chip-fg: #aebac1;
+    --wfx-accent: #00a884;
+    --wfx-accent-fg: #111b21;
+    --wfx-modal: #233138;
+    --wfx-extra-bg: rgba(255, 255, 255, 0.06);
+    --wfx-danger: #f15c6d;
+}
+
+:where(.wfx-tools-header, .wfx-msg-tools, .wfx-msg-extra, .wfx-status-dl) button {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+:where(.wfx-tools-header, .wfx-msg-tools, .wfx-status-dl) button:focus-visible {
+    outline: 2px solid var(--wfx-accent);
+    outline-offset: -2px;
+}
+
+/* ---------- Modo privado: desfoques (somem ao passar o mouse) ---------- */
+
+html.wfx-p-blur-names #pane-side [role="row"] span[dir="auto"][title],
+html.wfx-p-blur-names #main header span[dir="auto"],
+html.wfx-p-blur-names .wfx-row-name,
+html.wfx-p-blur-names .wfx-menu-title strong,
+html.wfx-p-blur-photos #pane-side [role="row"] div > img,
+html.wfx-p-blur-photos #main header img,
+html.wfx-p-blur-photos .wfx-avatar img,
+html.wfx-p-blur-previews #pane-side [role="row"] span[title]:not([dir="auto"]),
+html.wfx-p-blur-messages #main [role="row"] > [data-id],
+html.wfx-p-blur-composer #main footer [contenteditable="true"] {
+    filter: blur(6px);
+    transition: filter 0.15s ease;
+}
+
+html.wfx-p-blur-names #pane-side [role="row"]:hover span[dir="auto"][title],
+html.wfx-p-blur-names #main header:hover span[dir="auto"],
+html.wfx-p-blur-names .wfx-row:hover .wfx-row-name,
+html.wfx-p-blur-photos #pane-side [role="row"]:hover div > img,
+html.wfx-p-blur-photos #main header:hover img,
+html.wfx-p-blur-photos .wfx-row:hover .wfx-avatar img,
+html.wfx-p-blur-previews #pane-side [role="row"]:hover span[title]:not([dir="auto"]),
+html.wfx-p-blur-messages #main [role="row"]:hover > [data-id],
+html.wfx-p-blur-composer #main footer:hover [contenteditable="true"] {
+    filter: none;
+}
+
+/* Chamadas desativadas: some com os botões de chamada do topo da conversa */
+html.wfx-p-no-calls #main header [aria-label*="call" i],
+html.wfx-p-no-calls #main header [aria-label*="chamada" i],
+html.wfx-p-no-calls #main header [aria-label*="llamada" i] {
+    display: none !important;
+}
+
+/* ---------- Botões no topo da conversa ---------- */
+
+.wfx-tools-header {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.wfx-tools-header button.wfx-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    color: var(--wfx-chip-fg);
+}
+
+.wfx-tools-header button.wfx-tool-btn:hover {
+    background: var(--wfx-hover);
+}
+
+.wfx-tools-header button.wfx-tool-btn.wfx-tool-btn-on {
+    color: var(--wfx-accent);
+}
+
+/* ---------- Botões nas mensagens ---------- */
+
+.wfx-msg-tools {
+    position: absolute;
+    top: 0;
+    display: flex;
+    gap: 4px;
+    z-index: 5;
+}
+
+.wfx-msg-tools.wfx-msg-tools-in {
+    left: calc(100% + 44px);
+}
+
+.wfx-msg-tools.wfx-msg-tools-out {
+    right: calc(100% + 44px);
+}
+
+.wfx-msg-tools button.wfx-msg-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--wfx-modal);
+    color: var(--wfx-chip-fg);
+    box-shadow: var(--wfx-shadow);
+}
+
+.wfx-msg-tools button.wfx-msg-tool:hover {
+    color: var(--wfx-accent);
+}
+
+/* Tradução, transcrição e mensagem recuperada, dentro do balão */
+.wfx-msg-extra {
+    display: block;
+    margin: 6px 8px 22px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: var(--wfx-extra-bg);
+    color: var(--wfx-fg);
+    font-size: 13.5px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+}
+
+.wfx-msg-extra-item + .wfx-msg-extra-item {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--wfx-border);
+}
+
+.wfx-msg-extra-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--wfx-muted);
+    margin-bottom: 2px;
+}
+
+.wfx-msg-extra-deleted .wfx-msg-extra-label {
+    color: var(--wfx-danger);
+}
+
+/* ---------- Baixar status ---------- */
+
+button.wfx-status-dl {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 2147483000;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 18px;
+    border-radius: 22px;
+    background: var(--wfx-accent);
+    color: var(--wfx-accent-fg);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    box-shadow: var(--wfx-shadow);
+    cursor: pointer;
+}
+
+/* ---------- Barra de pastas: botões de ferramentas ---------- */
+
+.wfx-root .wfx-chip.wfx-chip-tool {
+    color: var(--wfx-chip-fg);
+}
+
+/* ---------- Janela de Recursos extras ---------- */
+
+.wfx-layer .wfx-settings .wfx-dialog-body {
+    padding-top: 0;
+}
+
+.wfx-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--wfx-border);
+    scrollbar-width: none;
+    flex-shrink: 0;
+}
+
+.wfx-layer .wfx-tab {
+    padding: 7px 12px;
+    border-radius: 16px;
+    background: var(--wfx-chip);
+    color: var(--wfx-chip-fg);
+    font-size: 13.5px;
+    white-space: nowrap;
+}
+
+.wfx-layer .wfx-tab.wfx-tab-active {
+    background: var(--wfx-chip-on);
+    color: var(--wfx-chip-on-fg);
+    font-weight: 500;
+}
+
+.wfx-tab-content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wfx-master {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 0 10px;
+    cursor: pointer;
+}
+
+.wfx-master-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--wfx-fg);
+}
+
+.wfx-switch {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 38px;
+    height: 22px;
+}
+
+.wfx-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+}
+
+.wfx-switch-track {
+    width: 100%;
+    height: 100%;
+    border-radius: 11px;
+    background: var(--wfx-muted);
+    transition: background 0.15s ease;
+    pointer-events: none;
+}
+
+.wfx-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: transform 0.15s ease;
+}
+
+.wfx-switch input:checked + .wfx-switch-track {
+    background: var(--wfx-accent);
+}
+
+.wfx-switch input:checked + .wfx-switch-track::after {
+    transform: translateX(16px);
+}
+
+.wfx-switch input:focus-visible + .wfx-switch-track {
+    outline: 2px solid var(--wfx-accent);
+    outline-offset: 2px;
+}
+
+.wfx-check-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.wfx-check-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 2px;
+    font-size: 14.5px;
+    color: var(--wfx-fg);
+    cursor: pointer;
+}
+
+.wfx-check-row input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--wfx-accent);
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.wfx-check-row.wfx-check-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.wfx-net-mark {
+    margin-left: auto;
+    color: #e2a400;
+    font-size: 13px;
+}
+
+.wfx-note {
+    font-size: 13px;
+    color: var(--wfx-muted);
+    line-height: 1.45;
+}
+
+.wfx-note.wfx-note-error {
+    color: var(--wfx-danger);
+}
+
+.wfx-note.wfx-note-box {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--wfx-input);
+}
+
+.wfx-note strong {
+    color: var(--wfx-fg);
+    font-weight: 500;
+}
+
+.wfx-layer textarea.wfx-textarea {
+    all: unset;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 72px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background: var(--wfx-input);
+    color: var(--wfx-fg);
+    font-family: inherit;
+    font-size: 14.5px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+}
+
+.wfx-layer textarea.wfx-textarea:focus {
+    border-color: var(--wfx-accent);
+}
+
+.wfx-layer select.wfx-select {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background: var(--wfx-input);
+    color: var(--wfx-fg);
+    font-family: inherit;
+    font-size: 14.5px;
+    margin-bottom: 4px;
+}
+
+.wfx-layer[data-wfx-theme="dark"] input,
+.wfx-layer[data-wfx-theme="dark"] select,
+.wfx-layer[data-wfx-theme="dark"] .wfx-dialog,
+.wfx-layer[data-wfx-theme="dark"] .wfx-popover {
+    color-scheme: dark;
+}
+
+.wfx-layer .wfx-label {
+    margin-top: 10px;
+}
+
+.wfx-row-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin: 4px 0;
+}
+
+.wfx-item-list {
+    display: flex;
+    flex-direction: column;
+    margin-top: 6px;
+    border-top: 1px solid var(--wfx-border);
+}
+
+.wfx-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--wfx-border);
+    font-size: 14.5px;
+}
+
+.wfx-item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 2px 0 0;
+    accent-color: var(--wfx-accent);
+    flex-shrink: 0;
+}
+
+.wfx-item-text {
+    flex: 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.wfx-item.wfx-item-done .wfx-item-text > div:first-child {
+    text-decoration: line-through;
+    color: var(--wfx-muted);
+}
+
+/* Respostas rápidas e dados da conversa */
+.wfx-layer .wfx-menu-reply .wfx-menu-label {
+    white-space: nowrap;
+}
+
+.wfx-popover.wfx-info {
+    min-width: 300px;
+}
+
+.wfx-info-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    font-size: 14px;
+}
+
+.wfx-info-label {
+    width: 112px;
+    flex-shrink: 0;
+    color: var(--wfx-muted);
+    font-size: 13px;
+}
+
+.wfx-info-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    user-select: text;
+}
+
+.wfx-layer .wfx-icon-btn.wfx-copy {
+    width: 28px;
+    height: 28px;
+}

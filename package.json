@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-web-chrome-extension",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "A comprehensive Chrome extension for managing WhatsApp Web with advanced features like auto-reply, message monitoring, and automation",
   "scripts": {
     "build": "node build.js",

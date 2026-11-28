@@ -278,8 +278,9 @@
             }
             const header = document.querySelector('#main header');
             if (!header || !this.groups.size) return null;
-            const titleNode = header.querySelector('span[title]');
-            const title = titleNode ? (titleNode.getAttribute('title') || titleNode.textContent) : '';
+            // O WhatsApp tirou o atributo title do nome no topo; vale o primeiro span[dir=auto].
+            const titleNode = header.querySelector('span[title]') || header.querySelector('span[dir="auto"]');
+            const title = titleNode ? (titleNode.getAttribute('title') || titleNode.textContent).trim() : '';
             if (!title) return null;
             const matches = [...this.groups.values()].filter(g => g.name === title);
             return matches.length === 1 ? matches[0] : null;
@@ -541,7 +542,14 @@
         renderBar() {
             const folders = this.store.folders;
             const bar = this.barEl;
-            bar.replaceChildren(el('span', { className: 'wfx-bar-label', title: 'Pastas de grupos' }, svgIcon('folder', 18)));
+            // Botões de Recursos extras (wa-tools.js), quando estão ativos
+            let extras = [];
+            try {
+                extras = typeof window.WAFoldersBarExtras === 'function' ? window.WAFoldersBarExtras() || [] : [];
+            } catch (error) {
+                extras = [];
+            }
+            bar.replaceChildren(...extras, el('span', { className: 'wfx-bar-label', title: 'Pastas de grupos' }, svgIcon('folder', 18)));
 
             if (folders.length === 0) {
                 bar.appendChild(el('button', {

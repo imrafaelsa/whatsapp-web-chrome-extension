@@ -234,6 +234,15 @@ class WhatsAppBackgroundManager {
                     });
                     break;
 
+                // Recursos extras (wa-tools.js): IA com a chave do usuário
+                case 'wfx_transcribe':
+                    sendResponse(await transcribeAudio(message.audio));
+                    break;
+
+                case 'wfx_ai_translate':
+                    sendResponse(await translateWithAi(message.text, message.target));
+                    break;
+
                 default:
                     sendResponse({ error: 'Unknown action' });
             }
@@ -306,11 +315,11 @@ class WhatsAppBackgroundManager {
                 // Same files as manifest.json content_scripts
                 await chrome.scripting.insertCSS({
                     target: { tabId },
-                    files: ['wa-folders.css']
+                    files: ['wa-folders.css', 'wa-tools.css']
                 });
                 await chrome.scripting.executeScript({
                     target: { tabId },
-                    files: ['content.js', 'folders-core.js', 'wa-folders.js']
+                    files: ['content.js', 'folders-core.js', 'wa-folders.js', 'wa-tools.js']
                 });
                 console.log('Content script injected via chrome.scripting');
             } else {
@@ -422,8 +431,182 @@ class WhatsAppBackgroundManager {
     }
 }
 
+// ---------- Recursos extras: transcrição e tradução com IA (chave do usuário) ----------
+
+const GEMINI_MODEL = 'gemini-flash-latest';
+const OPENAI_TRANSCRIBE_MODELS = ['gpt-4o-mini-transcribe', 'whisper-1'];
+
+async function getAiSettings() {
+    const { waTools } = await chrome.storage.local.get('waTools');
+    const ai = (waTools && waTools.ai) || {};
+    return {
+        provider: ai.provider || 'auto',
+        geminiKey: (ai.geminiKey || '').trim(),
+        openaiKey: (ai.openaiKey || '').trim()
+    };
+}
+
+function providerOrder(ai) {
+    const order = ai.provider === 'openai' ? ['openai', 'gemini'] : ['gemini', 'openai'];
+    if (ai.provider === 'gemini' || ai.provider === 'openai') return order.slice(0, 1).filter(p => ai[p + 'Key']);
+    return order.filter(p => ai[p + 'Key']);
+}
+
+async function readError(response) {
+    try {
+        const json = await response.json();
+        return (json.error && (json.error.message || json.error)) || response.statusText;
+    } catch (error) {
+        return response.statusText || ('HTTP ' + response.status);
+    }
+}
+
+async function geminiGenerate(key, parts) {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ role: 'user', parts }] })
+    });
+    if (!response.ok) throw new Error('Gemini: ' + await readError(response));
+    const json = await response.json();
+    const candidate = json.candidates && json.candidates[0];
+    const text = candidate && candidate.content && candidate.content.parts
+        ? candidate.content.parts.map(p => p.text || '').join('').trim()
+        : '';
+    return text;
+}
+
+async function transcribeAudio(audio) {
+    if (!audio || !audio.data) return { error: 'Áudio vazio' };
+    const ai = await getAiSettings();
+    const providers = providerOrder(ai);
+    if (!providers.length) return { error: 'Coloque uma chave da Gemini ou da OpenAI em Recursos extras > IA' };
+    const mimetype = audio.mimetype || 'audio/ogg';
+    const errors = [];
+
+    for (const provider of providers) {
+        try {
+            if (provider === 'gemini') {
+                const text = await geminiGenerate(ai.geminiKey, [
+                    { text: 'Transcreva este áudio palavra por palavra, no idioma em que foi falado. Responda só com a transcrição, sem comentários nem aspas.' },
+                    { inline_data: { mime_type: mimetype, data: audio.data } }
+                ]);
+                return { text, provider: 'Gemini' };
+            }
+
+            const bytes = Uint8Array.from(atob(audio.data), c => c.charCodeAt(0));
+            const extension = mimetype.includes('mpeg') ? 'mp3' : mimetype.includes('mp4') ? 'm4a' : 'ogg';
+            let lastError = null;
+            for (const model of OPENAI_TRANSCRIBE_MODELS) {
+                const form = new FormData();
+                form.append('file', new Blob([bytes], { type: mimetype }), 'audio.' + extension);
+                form.append('model', model);
+                const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+                    method: 'POST',
+                    headers: { Authorization: 'Bearer ' + ai.openaiKey },
+                    body: form
+                });
+                if (response.ok) {
+                    const json = await response.json();
+                    return { text: (json.text || '').trim(), provider: 'OpenAI' };
+                }
+                lastError = 'OpenAI: ' + await readError(response);
+                // Modelo indisponível na conta: tenta o próximo
+                if (response.status !== 404 && response.status !== 400) break;
+            }
+            throw new Error(lastError || 'OpenAI falhou');
+        } catch (error) {
+            errors.push(error.message);
+        }
+    }
+    return { error: errors.join(' | ') };
+}
+
+async function translateWithAi(text, target) {
+    if (!text) return { error: 'Mensagem sem texto' };
+    const ai = await getAiSettings();
+    const providers = providerOrder(ai);
+    if (!providers.length) return { error: 'O Chrome não traduziu e não há chave de IA configurada' };
+    const prompt = `Traduza a mensagem abaixo para o idioma de código "${target || 'pt'}". Responda só com a tradução.\n\n${text}`;
+    const errors = [];
+    for (const provider of providers) {
+        try {
+            if (provider === 'gemini') {
+                return { text: await geminiGenerate(ai.geminiKey, [{ text: prompt }]) };
+            }
+            const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ai.openaiKey },
+                body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: prompt }] })
+            });
+            if (!response.ok) throw new Error('OpenAI: ' + await readError(response));
+            const json = await response.json();
+            return { text: (json.choices[0].message.content || '').trim() };
+        } catch (error) {
+            errors.push(error.message);
+        }
+    }
+    return { error: errors.join(' | ') };
+}
+
+// ---------- Recursos extras: lembretes das tarefas ----------
+
+const TASK_ALARM = 'wfx-task:';
+
+async function syncTaskAlarms(tasks) {
+    const list = Array.isArray(tasks) ? tasks : [];
+    const wanted = new Map(list.filter(t => !t.done && t.due && t.due > Date.now()).map(t => [TASK_ALARM + t.id, t.due]));
+    const existing = await chrome.alarms.getAll();
+    for (const alarm of existing) {
+        if (alarm.name.startsWith(TASK_ALARM) && (!wanted.has(alarm.name) || Math.abs(alarm.scheduledTime - wanted.get(alarm.name)) > 1000)) {
+            await chrome.alarms.clear(alarm.name);
+        }
+    }
+    const current = new Set((await chrome.alarms.getAll()).map(a => a.name));
+    for (const [name, when] of wanted) {
+        if (!current.has(name)) chrome.alarms.create(name, { when });
+    }
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.wfxTasks) {
+        syncTaskAlarms(changes.wfxTasks.newValue).catch(error => console.error('Task alarms:', error));
+    }
+});
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+    if (!alarm.name.startsWith(TASK_ALARM)) return;
+    const id = alarm.name.slice(TASK_ALARM.length);
+    const { wfxTasks = [] } = await chrome.storage.local.get('wfxTasks');
+    const task = wfxTasks.find(t => t.id === id);
+    if (!task || task.done) return;
+    chrome.notifications.create(TASK_ALARM + id, {
+        type: 'basic',
+        iconUrl: 'icons/icon128.png',
+        title: 'Tarefa: ' + (task.chatName || 'WhatsApp'),
+        message: task.text,
+        priority: 2,
+        requireInteraction: true
+    });
+});
+
+chrome.notifications.onClicked.addListener(async (notificationId) => {
+    if (!notificationId.startsWith(TASK_ALARM)) return;
+    chrome.notifications.clear(notificationId);
+    const id = notificationId.slice(TASK_ALARM.length);
+    const { wfxTasks = [] } = await chrome.storage.local.get('wfxTasks');
+    const task = wfxTasks.find(t => t.id === id);
+    if (!task) return;
+    try {
+        await backgroundManager.executeScript({ type: 'open_chat', chatId: task.chatId });
+    } catch (error) {
+        await backgroundManager.openWhatsAppTab();
+    }
+});
+
 // Initialize background manager
 const backgroundManager = new WhatsAppBackgroundManager();
+chrome.storage.local.get('wfxTasks').then(({ wfxTasks }) => syncTaskAlarms(wfxTasks)).catch(() => {});
 
 // Handle side panel connections
 if (chrome.runtime.onConnect) {

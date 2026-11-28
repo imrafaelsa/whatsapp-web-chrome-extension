@@ -33,7 +33,13 @@
             this.remove();
             injectScriptLoaded = true;
             console.log('WhatsApp Web.js Manager inject script loaded');
-            
+
+            // Recursos extras (botões e modo privado) também rodam no contexto da página
+            const tools = document.createElement('script');
+            tools.src = chrome.runtime.getURL('wa-tools-page.js');
+            tools.onload = function() { this.remove(); };
+            (document.head || document.documentElement).appendChild(tools);
+
             // Process any queued messages
             while (messageQueue.length > 0) {
                 const message = messageQueue.shift();

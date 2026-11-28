@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-11-28
+
+### Added
+- **Recursos extras** inside WhatsApp Web (`wa-tools.js`, `wa-tools.css`, page side `wa-tools-page.js`), opened from a settings button in the folder bar, each item toggleable:
+  - Message buttons on hover: like (👍 reaction), translate (Chrome built-in Translator API, AI key fallback), transcribe voice notes (Gemini or OpenAI with the user's key, sent from the background worker).
+  - Chat header buttons: pin/unpin, mark read/unread, quick replies (inserted into the composer), task with Chrome reminder (`alarms` + notification that opens the chat), save contact (non-contacts), chat info (number, ID, wa.me link, participants).
+  - Folder bar: start a chat with any number; download the open status (photo/video).
+  - Private mode: blur names, photos, chat list previews, conversation and composer (unblur on hover); hide typing/recording (`WASmaxChatstateClientNotificationRPC`), view statuses and play voice notes privately, disable read receipts (`sendAggregateReceipts` read → read-self, as WhatsApp does when receipts are off), invisible mode (`sendAvailabilityRPC` available → unavailable), disable calls (`WAWebVoipGatingUtils`), restore deleted messages (snapshots before `change:type` → revoked, shown inside the bubble and listed in settings).
+- `alarms` permission and host permissions for `generativelanguage.googleapis.com` and `api.openai.com` (only used when the user adds a key).
+
+### Fixed
+- Folder button: the chat title lost its `title` attribute in current WhatsApp Web; the fallback now reads `span[dir=auto]`.
+
 ## [1.3.0] - 2026-11-28
 
 ### Added

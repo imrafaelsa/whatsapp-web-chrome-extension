@@ -21,6 +21,24 @@ A aba **Pastas** do painel da extensão mostra as mesmas pastas (é o mesmo dado
 
 As pastas ficam salvas só neste navegador (`chrome.storage.local`). Nada é enviado para fora.
 
+## ⚙️ Recursos extras (neste fork)
+
+O botão de ajustes no começo da barra de pastas abre **Recursos extras**, com tudo ligável item por item.
+
+**Botões extras**
+- 👍 **Curtir** e 🌐 **Traduzir**: aparecem ao lado da mensagem quando você passa o mouse. A tradução usa o tradutor embutido do Chrome (roda no computador, sem chave); se o Chrome não tiver o idioma, usa a chave de IA.
+- 📝 **Transcrever áudio**: ao lado dos áudios. Precisa de uma chave da Gemini ou da OpenAI (aba IA); o áudio vai para esse serviço.
+- No topo da conversa: 📌 **fixar**, ✉️ **marcar como lida/não lida**, ⚡ **respostas rápidas** (o texto entra na caixa para você revisar), ⏰ **tarefa** com lembrete do Chrome, 👤 **salvar contato** (conversas com quem não está na agenda) e ℹ️ **dados da conversa** (número, ID, link wa.me, participantes).
+- 💬 **Nova conversa por número**, sem salvar o contato (sem código do país, usa +55).
+- ⬇️ **Baixar status**: um botão aparece enquanto o status (foto ou vídeo) está aberto.
+
+**Modo privado**
+- Desfocar nomes, fotos, prévias da lista, mensagens da conversa e a caixa de digitação (some ao passar o mouse).
+- Esconder "digitando" e "gravando", ver status e ouvir áudios sem avisar, desativar o tique azul, ficar invisível (sem "online"), desativar chamadas no WhatsApp Web e recuperar mensagens apagadas (só as que chegaram com o WhatsApp Web aberto).
+- As opções marcadas com ⚠ mudam o que o WhatsApp Web envia ao servidor. O WhatsApp não permite clientes modificados, então existe risco de restrição da conta.
+
+Se você usa outra extensão com as mesmas funções (por exemplo WA Web Plus), desligue uma das duas para não ter botões e ajustes em dobro.
+
 ### Instalar
 1. Baixe este repositório (Code → Download ZIP) e descompacte, ou faça `git clone`.
 2. Abra `chrome://extensions`, ligue o **Modo do desenvolvedor** e clique em **Carregar sem compactação**, escolhendo a pasta do projeto.
