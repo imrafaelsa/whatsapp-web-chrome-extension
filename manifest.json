@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WhatsApp Web.js Manager",
   "version": "1.4.0",
-  "description": "A comprehensive and modern frontend for whatsapp-web.js library with full feature support",
+  "description": "Group folders, extra buttons and private mode inside WhatsApp Web. Fork of WhatsApp Web.js Manager.",
   "permissions": [
     "storage",
     "activeTab",

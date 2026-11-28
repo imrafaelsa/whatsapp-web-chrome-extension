@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Folder button: the chat title lost its `title` attribute in current WhatsApp Web; the fallback now reads `span[dir=auto]`.
 
+### Docs
+- README rewritten in English (`README.md`), Portuguese (`README.pt-BR.md`) and Spanish (`README.es.md`) with install and usage screenshots in `docs/images/` (Chrome's extensions page captured in each language; usage shots use fictional demo data).
+- License corrected to Apache-2.0 in the README (the old text said MIT; `LICENSE` is Apache-2.0).
+- Manifest description now describes the fork.
+
 ## [1.3.0] - 2026-11-28
 
 ### Added
