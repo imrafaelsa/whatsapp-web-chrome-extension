@@ -48,10 +48,16 @@ class WhatsAppBackgroundManager {
         });
 
         // Listen for extension installation/update
-        chrome.runtime.onInstalled.addListener((details) => {
+        chrome.runtime.onInstalled.addListener(async (details) => {
+            // WhatsApp Web tabs that were already open don't get the content scripts
+            // until they reload, so inject them now (this shows the folders right away).
+            const injected = await this.injectIntoOpenWhatsAppTabs();
             if (details.reason === 'install') {
                 console.log('WhatsApp Web.js Manager installed');
-                this.openWhatsAppTab();
+                // A second WhatsApp Web tab would disconnect the first one
+                if (injected === 0) {
+                    this.openWhatsAppTab();
+                }
             } else if (details.reason === 'update') {
                 console.log('WhatsApp Web.js Manager updated to version', chrome.runtime.getManifest().version);
             }
@@ -278,20 +284,38 @@ class WhatsAppBackgroundManager {
         }
     }
 
-    async injectContentScript() {
-        if (!this.whatsappTab) return;
+    async injectIntoOpenWhatsAppTabs() {
+        try {
+            const tabs = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' });
+            for (const tab of tabs) {
+                await this.injectContentScript(tab.id);
+            }
+            return tabs.length;
+        } catch (error) {
+            console.error('Error injecting into open WhatsApp tabs:', error);
+            return 0;
+        }
+    }
+
+    async injectContentScript(tabId = this.whatsappTab) {
+        if (!tabId) return;
 
         try {
             // Check if chrome.scripting is available (Manifest V3)
             if (chrome.scripting && chrome.scripting.executeScript) {
+                // Same files as manifest.json content_scripts
+                await chrome.scripting.insertCSS({
+                    target: { tabId },
+                    files: ['wa-folders.css']
+                });
                 await chrome.scripting.executeScript({
-                    target: { tabId: this.whatsappTab },
-                    files: ['content.js']
+                    target: { tabId },
+                    files: ['content.js', 'folders-core.js', 'wa-folders.js']
                 });
                 console.log('Content script injected via chrome.scripting');
             } else {
                 // Fallback for older Chrome versions or Manifest V2
-                await chrome.tabs.executeScript(this.whatsappTab, {
+                await chrome.tabs.executeScript(tabId, {
                     file: 'content.js'
                 });
                 console.log('Content script injected via chrome.tabs.executeScript');
@@ -300,7 +324,7 @@ class WhatsAppBackgroundManager {
             console.error('Error injecting content script:', error);
             // Try alternative injection method
             try {
-                await chrome.tabs.executeScript(this.whatsappTab, {
+                await chrome.tabs.executeScript(tabId, {
                     file: 'content.js'
                 });
                 console.log('Content script injected via fallback method');

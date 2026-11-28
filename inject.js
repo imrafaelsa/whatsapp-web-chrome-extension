@@ -410,7 +410,41 @@
                 ['change:unreadCount', 'change:formattedTitle', 'change:name', 'change:t'].forEach(event => {
                     this.Store.Chat.on(event, onGroupChange);
                 });
+
+                // Which chat is open, so the folder button in the chat header knows the group
+                this.Store.Chat.on('change:active', () => {
+                    clearTimeout(this.activeChatTimer);
+                    this.activeChatTimer = setTimeout(() => this.emitActiveChat(), 50);
+                });
             }
+        }
+
+        getActiveChat() {
+            const chats = this.getChatCollection();
+            if (!chats) return null;
+            let chat = null;
+            try {
+                if (typeof chats.getActive === 'function') {
+                    chat = chats.getActive();
+                }
+            } catch (error) {
+                chat = null;
+            }
+            if (!chat) {
+                chat = chats.getModelsArray().find(c => c.active) || null;
+            }
+            if (!chat) return null;
+            const group = this.serializeGroup(chat);
+            group.isGroup = this.isGroupChat(chat);
+            return group;
+        }
+
+        emitActiveChat() {
+            const chat = this.getActiveChat();
+            const id = chat ? chat.id : null;
+            if (id === this.lastActiveChatId) return;
+            this.lastActiveChatId = id;
+            this.sendToExtension('active_chat', { chat });
         }
 
         // ---------- Group folders support ----------
@@ -626,6 +660,13 @@
                     break;
                 case 'open_chat':
                     this.openChat(data.chatId, requestId);
+                    break;
+                case 'get_active_chat':
+                    try {
+                        this.sendToExtension('active_chat_data', { success: true, chat: this.getActiveChat() }, requestId);
+                    } catch (error) {
+                        this.sendToExtension('active_chat_data', { success: false, error: error.message }, requestId);
+                    }
                     break;
                 case 'get_contacts':
                     this.getContacts();

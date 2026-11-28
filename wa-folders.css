@@ -1,0 +1,818 @@
+/* WhatsApp Web.js Manager - Pastas de grupos dentro do WhatsApp Web */
+/* Tudo usa o prefixo wfx- para não esbarrar no CSS do WhatsApp. */
+
+.wfx-root,
+.wfx-layer,
+.wfx-header-btn,
+.wfx-fab {
+    --wfx-bg: #ffffff;
+    --wfx-fg: #111b21;
+    --wfx-muted: #667781;
+    --wfx-hover: #f5f6f6;
+    --wfx-selected: #f0f2f5;
+    --wfx-border: #e9edef;
+    --wfx-chip: #f0f2f5;
+    --wfx-chip-fg: #54656f;
+    --wfx-chip-on: #d9fdd3;
+    --wfx-chip-on-fg: #008069;
+    --wfx-accent: #00a884;
+    --wfx-accent-fg: #ffffff;
+    --wfx-badge: #25d366;
+    --wfx-badge-fg: #ffffff;
+    --wfx-modal: #ffffff;
+    --wfx-overlay: rgba(11, 20, 26, 0.45);
+    --wfx-input: #f0f2f5;
+    --wfx-danger: #ea0038;
+    --wfx-danger-bg: #fde8ec;
+    --wfx-avatar: #dfe5e7;
+    --wfx-avatar-fg: #ffffff;
+    --wfx-shadow: 0 2px 5px rgba(11, 20, 26, 0.26), 0 2px 10px rgba(11, 20, 26, 0.16);
+}
+
+.wfx-root[data-wfx-theme="dark"],
+.wfx-layer[data-wfx-theme="dark"],
+.wfx-header-btn[data-wfx-theme="dark"],
+.wfx-fab[data-wfx-theme="dark"] {
+    --wfx-bg: #111b21;
+    --wfx-fg: #e9edef;
+    --wfx-muted: #8696a0;
+    --wfx-hover: #202c33;
+    --wfx-selected: #2a3942;
+    --wfx-border: #222d34;
+    --wfx-chip: #202c33;
+    --wfx-chip-fg: #aebac1;
+    --wfx-chip-on: #0a332c;
+    --wfx-chip-on-fg: #00a884;
+    --wfx-accent: #00a884;
+    --wfx-accent-fg: #111b21;
+    --wfx-badge: #00a884;
+    --wfx-badge-fg: #111b21;
+    --wfx-modal: #233138;
+    --wfx-overlay: rgba(11, 20, 26, 0.7);
+    --wfx-input: #2a3942;
+    --wfx-danger: #f15c6d;
+    --wfx-danger-bg: #3b2328;
+    --wfx-avatar: #6a7175;
+    --wfx-avatar-fg: #cfd4d6;
+}
+
+/* Base: neutraliza estilos globais do WhatsApp nos nossos elementos */
+:where(.wfx-root, .wfx-layer, .wfx-header-btn, .wfx-fab),
+:where(.wfx-root, .wfx-layer, .wfx-header-btn, .wfx-fab) * {
+    box-sizing: border-box;
+}
+
+:where(.wfx-root, .wfx-layer) button,
+button:where(.wfx-header-btn, .wfx-fab) {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+:where(.wfx-root, .wfx-layer) button:focus-visible,
+button:where(.wfx-header-btn, .wfx-fab):focus-visible,
+.wfx-row:focus-visible {
+    outline: 2px solid var(--wfx-accent);
+    outline-offset: -2px;
+}
+
+:where(.wfx-root, .wfx-layer) [hidden] {
+    display: none !important;
+}
+
+.wfx-icon {
+    display: block;
+    flex-shrink: 0;
+}
+
+/* Com uma pasta aberta, a lista do WhatsApp dá lugar à nossa */
+html.wfx-folder-open #pane-side {
+    display: none !important;
+}
+
+/* ---------- Barra de pastas ---------- */
+
+.wfx-root {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    min-height: 0;
+    color: var(--wfx-fg);
+    font-size: 14px;
+    background: var(--wfx-bg);
+    z-index: 1;
+}
+
+.wfx-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--wfx-border);
+}
+
+.wfx-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.wfx-bar-label {
+    display: inline-flex;
+    align-items: center;
+    color: var(--wfx-muted);
+    padding-right: 2px;
+    flex-shrink: 0;
+}
+
+.wfx-root .wfx-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 16px;
+    background: var(--wfx-chip);
+    color: var(--wfx-chip-fg);
+    font-size: 14px;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background 0.15s ease;
+}
+
+.wfx-root .wfx-chip:hover {
+    background: var(--wfx-selected);
+}
+
+.wfx-root .wfx-chip.wfx-chip-active {
+    background: var(--wfx-chip-on);
+    color: var(--wfx-chip-on-fg);
+    font-weight: 500;
+}
+
+.wfx-root .wfx-chip-add {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+}
+
+.wfx-root .wfx-chip-create {
+    color: var(--wfx-chip-on-fg);
+}
+
+.wfx-chip-emoji {
+    font-size: 16px;
+    line-height: 1;
+}
+
+.wfx-chip-name {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wfx-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--wfx-badge);
+    color: var(--wfx-badge-fg);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+/* ---------- Lista da pasta aberta ---------- */
+
+.wfx-root.wfx-expanded {
+    flex: 1 1 auto;
+}
+
+.wfx-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.wfx-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px 8px 6px;
+    border-bottom: 1px solid var(--wfx-border);
+}
+
+.wfx-panel-emoji {
+    font-size: 24px;
+    line-height: 1;
+}
+
+.wfx-panel-title {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.wfx-panel-name {
+    font-size: 16px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wfx-panel-sub {
+    font-size: 13px;
+    color: var(--wfx-muted);
+}
+
+:where(.wfx-root, .wfx-layer) .wfx-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: var(--wfx-chip-fg);
+    flex-shrink: 0;
+}
+
+:where(.wfx-root, .wfx-layer) .wfx-icon-btn:hover {
+    background: var(--wfx-hover);
+}
+
+.wfx-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.wfx-row {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    height: 72px;
+    padding: 0 15px 0 13px;
+    cursor: pointer;
+    outline: none;
+}
+
+.wfx-row:hover {
+    background: var(--wfx-hover);
+}
+
+.wfx-row.wfx-row-active {
+    background: var(--wfx-selected);
+}
+
+.wfx-avatar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 49px;
+    height: 49px;
+    border-radius: 50%;
+    background: var(--wfx-avatar);
+    color: var(--wfx-avatar-fg);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.wfx-avatar.wfx-avatar-small {
+    width: 36px;
+    height: 36px;
+}
+
+.wfx-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.wfx-row-main {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border-bottom: 1px solid var(--wfx-border);
+}
+
+.wfx-row-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 20px;
+}
+
+.wfx-row-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+    color: var(--wfx-fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wfx-row-time {
+    font-size: 12px;
+    color: var(--wfx-muted);
+    flex-shrink: 0;
+}
+
+.wfx-row-time.wfx-row-time-unread {
+    color: var(--wfx-badge);
+}
+
+.wfx-row-sub {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--wfx-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wfx-row-missing .wfx-row-name {
+    color: var(--wfx-muted);
+    font-style: italic;
+}
+
+.wfx-root .wfx-row-remove {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    color: var(--wfx-muted);
+    flex-shrink: 0;
+}
+
+.wfx-row:hover .wfx-row-remove,
+.wfx-row:focus-within .wfx-row-remove {
+    display: inline-flex;
+}
+
+.wfx-root .wfx-row-remove:hover {
+    background: var(--wfx-danger-bg);
+    color: var(--wfx-danger);
+}
+
+.wfx-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--wfx-muted);
+}
+
+.wfx-empty p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.wfx-empty-emoji {
+    font-size: 40px;
+}
+
+/* ---------- Painel flutuante (se a lista do WhatsApp não for encontrada) ---------- */
+
+.wfx-root.wfx-floating {
+    position: fixed;
+    left: 16px;
+    bottom: 84px;
+    width: 380px;
+    max-width: calc(100vw - 32px);
+    height: min(560px, calc(100vh - 120px));
+    border-radius: 12px;
+    box-shadow: var(--wfx-shadow);
+    overflow: hidden;
+    z-index: 2147483000;
+}
+
+button.wfx-fab {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--wfx-accent);
+    color: var(--wfx-accent-fg);
+    box-shadow: var(--wfx-shadow);
+    z-index: 2147483000;
+}
+
+/* ---------- Botão no topo da conversa ---------- */
+
+button.wfx-header-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: 0 2px;
+    border-radius: 50%;
+    color: var(--wfx-chip-fg);
+    flex-shrink: 0;
+}
+
+button.wfx-header-btn:hover {
+    background: var(--wfx-hover);
+}
+
+button.wfx-header-btn.wfx-header-btn-on {
+    color: var(--wfx-accent);
+}
+
+/* ---------- Menus, janelas e avisos ---------- */
+
+.wfx-layer {
+    position: relative;
+    z-index: 2147483000;
+    color: var(--wfx-fg);
+    font-size: 14px;
+}
+
+.wfx-popover {
+    position: fixed;
+    min-width: 240px;
+    max-width: 320px;
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 8px 0;
+    border-radius: 8px;
+    background: var(--wfx-modal);
+    color: var(--wfx-fg);
+    box-shadow: var(--wfx-shadow);
+}
+
+.wfx-menu-title {
+    padding: 6px 16px 10px;
+    font-size: 13px;
+    color: var(--wfx-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wfx-menu-title strong {
+    color: var(--wfx-fg);
+    font-weight: 500;
+}
+
+.wfx-menu-empty {
+    padding: 4px 16px 8px;
+    font-size: 13px;
+    color: var(--wfx-muted);
+}
+
+.wfx-layer .wfx-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 16px;
+    font-size: 14.5px;
+    color: var(--wfx-fg);
+    cursor: pointer;
+}
+
+.wfx-layer .wfx-menu-item:hover {
+    background: var(--wfx-hover);
+}
+
+.wfx-layer .wfx-menu-danger {
+    color: var(--wfx-danger);
+}
+
+.wfx-layer .wfx-menu-accent {
+    color: var(--wfx-chip-on-fg);
+    border-top: 1px solid var(--wfx-border);
+    margin-top: 4px;
+}
+
+.wfx-menu-check input,
+.wfx-picker-row input,
+.wfx-picker-options input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--wfx-accent);
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.wfx-menu-emoji {
+    font-size: 18px;
+    line-height: 1;
+}
+
+.wfx-menu-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wfx-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--wfx-overlay);
+}
+
+.wfx-dialog {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 440px;
+    max-height: calc(100vh - 48px);
+    border-radius: 12px;
+    background: var(--wfx-modal);
+    color: var(--wfx-fg);
+    box-shadow: var(--wfx-shadow);
+    overflow: hidden;
+}
+
+.wfx-dialog.wfx-dialog-tall {
+    height: min(640px, calc(100vh - 48px));
+}
+
+.wfx-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 12px 10px 22px;
+}
+
+.wfx-dialog-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 19px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wfx-dialog-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding: 4px 22px 12px;
+    overflow-y: auto;
+}
+
+.wfx-dialog-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 22px 18px;
+}
+
+.wfx-spacer {
+    flex: 1;
+}
+
+.wfx-label {
+    display: block;
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: var(--wfx-muted);
+}
+
+.wfx-name-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.wfx-emoji-preview {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: var(--wfx-input);
+    font-size: 26px;
+    flex-shrink: 0;
+}
+
+.wfx-layer input.wfx-input {
+    all: unset;
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 8px;
+    background: var(--wfx-input);
+    color: var(--wfx-fg);
+    font-family: inherit;
+    font-size: 15px;
+    border: 2px solid transparent;
+}
+
+.wfx-layer input.wfx-input:focus {
+    border-color: var(--wfx-accent);
+}
+
+.wfx-layer input.wfx-input::placeholder {
+    color: var(--wfx-muted);
+}
+
+.wfx-layer input.wfx-input.wfx-input-emoji {
+    width: 84px;
+    text-align: center;
+    font-size: 20px;
+}
+
+.wfx-emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+    margin-bottom: 12px;
+}
+
+.wfx-layer .wfx-emoji-option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    font-size: 22px;
+    line-height: 1;
+    border: 2px solid transparent;
+}
+
+.wfx-layer .wfx-emoji-option:hover {
+    background: var(--wfx-hover);
+}
+
+.wfx-layer .wfx-emoji-option.wfx-emoji-selected {
+    border-color: var(--wfx-accent);
+    background: var(--wfx-chip-on);
+}
+
+.wfx-emoji-custom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--wfx-muted);
+}
+
+.wfx-layer .wfx-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 18px;
+    border-radius: 19px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--wfx-chip-on-fg);
+    border: 1px solid var(--wfx-border);
+}
+
+.wfx-layer .wfx-btn:hover {
+    background: var(--wfx-hover);
+}
+
+.wfx-layer .wfx-btn.wfx-btn-primary,
+.wfx-root .wfx-btn.wfx-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 18px;
+    border-radius: 19px;
+    font-size: 14px;
+    font-weight: 500;
+    background: var(--wfx-accent);
+    color: var(--wfx-accent-fg);
+    border: 1px solid var(--wfx-accent);
+}
+
+.wfx-layer .wfx-btn.wfx-btn-primary:hover,
+.wfx-root .wfx-btn.wfx-btn-primary:hover {
+    filter: brightness(0.95);
+    background: var(--wfx-accent);
+}
+
+.wfx-layer .wfx-btn-primary:disabled,
+.wfx-layer .wfx-btn-primary[disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.wfx-layer .wfx-btn-danger {
+    color: var(--wfx-danger);
+    border-color: transparent;
+}
+
+.wfx-layer .wfx-btn-danger:hover,
+.wfx-layer .wfx-btn-danger[data-confirm="yes"] {
+    background: var(--wfx-danger-bg);
+}
+
+.wfx-picker-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 10px 0 6px;
+    font-size: 13px;
+    color: var(--wfx-muted);
+}
+
+.wfx-picker-options label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.wfx-picker-list {
+    flex: 1;
+    min-height: 120px;
+    overflow-y: auto;
+    margin: 0 -22px;
+}
+
+.wfx-picker-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 22px;
+    cursor: pointer;
+}
+
+.wfx-picker-row:hover {
+    background: var(--wfx-hover);
+}
+
+.wfx-picker-row .wfx-row-name {
+    font-size: 15px;
+}
+
+.wfx-picker-tags {
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.wfx-picker-empty {
+    padding: 32px 22px;
+    text-align: center;
+    color: var(--wfx-muted);
+    font-size: 14px;
+}
+
+.wfx-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%);
+    max-width: min(480px, calc(100vw - 32px));
+    padding: 12px 20px;
+    border-radius: 8px;
+    background: #233138;
+    color: #e9edef;
+    font-size: 14px;
+    box-shadow: var(--wfx-shadow);
+    transition: opacity 0.4s ease;
+}
+
+.wfx-toast.wfx-toast-hide {
+    opacity: 0;
+}

@@ -4,21 +4,29 @@ A comprehensive and modern Chrome extension that provides a powerful interface f
 
 ## 📁 Pastas de grupos (neste fork)
 
-Organize seus grupos do WhatsApp em pastas, cada uma com nome e emoji próprios.
+Organize seus grupos do WhatsApp em pastas, cada uma com nome e emoji próprios, direto dentro do WhatsApp Web.
 
-- **Criar pasta**: aba **Pastas** → **Nova pasta**, escolha um nome e um emoji (da grade ou qualquer outro, colando ou usando `Win + .`).
-- **Editar**: o lápis na pasta muda nome e emoji; a exclusão fica no mesmo lugar e pede confirmação.
-- **Colocar grupos**: o `+` na pasta abre a lista dos seus grupos, com busca (ignora acentos) e o filtro "Só grupos sem pasta". Um grupo pode estar em mais de uma pasta.
-- **Usar**: clique num grupo para abri-lo no WhatsApp Web. Cada pasta mostra quantas mensagens não lidas tem, atualizado ao vivo.
-- **Organizar**: clique no nome da pasta para abrir ou fechar; arraste para mudar a ordem; o `×` tira o grupo da pasta.
-- **Backup**: as pastas ficam salvas neste navegador e entram no Export/Import da aba Settings.
+### Dentro do WhatsApp Web
+- **Barra de pastas**: aparece logo abaixo dos filtros do WhatsApp ("Tudo", "Não lidas"...), com o emoji, o nome e as mensagens não lidas de cada pasta.
+- **Abrir uma pasta**: clique nela. A lista de conversas mostra só os grupos daquela pasta (com horário e não lidas); clique num grupo para abrir a conversa. A seta ou um novo clique na pasta voltam para todas as conversas.
+- **Criar pasta**: o `+` no fim da barra. Escolha o nome e um emoji da grade, ou qualquer outro (cole ou use `Win + .`).
+- **Colocar grupos na pasta**:
+  - com a pasta aberta, o `+` no topo abre a lista dos seus grupos, com busca (ignora acentos) e o filtro "Só grupos sem pasta";
+  - ou abra o grupo e clique no ícone de pasta no topo da conversa: marque as pastas em que ele deve ficar, ou crie uma nova já com ele.
+- **Editar ou excluir**: botão direito na pasta (ou o lápis com ela aberta) para mudar nome e emoji. A exclusão pede confirmação e não apaga nenhum grupo do WhatsApp.
+- Um grupo pode estar em mais de uma pasta. O `×` na linha tira o grupo só daquela pasta.
+
+### No painel lateral
+A aba **Pastas** do painel da extensão mostra as mesmas pastas (é o mesmo dado: o que muda num lado aparece no outro na hora). Lá também dá para arrastar as pastas para mudar a ordem e fazer backup pelo Export/Import da aba Settings.
+
+As pastas ficam salvas só neste navegador (`chrome.storage.local`). Nada é enviado para fora.
 
 ### Instalar
 1. Baixe este repositório (Code → Download ZIP) e descompacte, ou faça `git clone`.
 2. Abra `chrome://extensions`, ligue o **Modo do desenvolvedor** e clique em **Carregar sem compactação**, escolhendo a pasta do projeto.
-3. Abra o [WhatsApp Web](https://web.whatsapp.com) e clique no ícone da extensão: o painel lateral abre ao lado do WhatsApp.
+3. Abra o [WhatsApp Web](https://web.whatsapp.com). A barra de pastas aparece acima da lista de conversas; o ícone da extensão abre o painel lateral.
 
-Se o WhatsApp Web já estava aberto antes de instalar a extensão, recarregue a aba dele uma vez.
+Se a barra não aparecer num WhatsApp Web que já estava aberto antes da instalação, recarregue a aba uma vez.
 
 ## 🚀 Features
 

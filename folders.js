@@ -1,67 +1,20 @@
-// WhatsApp Web.js Manager - Pastas de grupos
-// Organiza grupos do WhatsApp em pastas com nome e emoji editáveis.
-// Os dados ficam em chrome.storage.local, só neste navegador.
+// WhatsApp Web.js Manager - Pastas de grupos (painel lateral)
+// Os dados e as regras ficam em folders-core.js, compartilhado com a interface dentro do WhatsApp Web.
 
 (function () {
     'use strict';
 
-    const STORAGE_KEY = 'groupFolders';
-    const DEFAULT_EMOJI = '📁';
-
-    const EMOJI_SET = [
-        '📁', '📂', '🗂️', '📌', '⭐', '🔥', '💼', '🏢',
-        '💰', '💸', '📈', '📊', '🛒', '🎯', '🚀', '💡',
-        '👨‍👩‍👧', '❤️', '🏠', '👥', '🤝', '🎓', '📚', '✏️',
-        '⚽', '🎮', '🎵', '🎉', '✈️', '🚗', '🍔', '☕',
-        '🏋️', '🩺', '⛪', '🐶', '🌱', '🔔', '⚠️', '✅',
-        '🟢', '🟡', '🔴', '🔵', '🟣', '⚫', '🛠️', '📣'
-    ];
-
-    function createId() {
-        return 'f_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    }
-
-    // Pequeno helper para montar DOM sem innerHTML (nomes de grupo vêm de terceiros).
-    function el(tag, props = {}, children = []) {
-        const node = document.createElement(tag);
-        Object.entries(props).forEach(([key, value]) => {
-            if (value === undefined || value === null || value === false) return;
-            if (key === 'className') node.className = value;
-            else if (key === 'text') node.textContent = value;
-            else if (key === 'dataset') Object.assign(node.dataset, value);
-            else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
-            else node.setAttribute(key, value === true ? '' : value);
-        });
-        (Array.isArray(children) ? children : [children]).forEach(child => {
-            if (child === null || child === undefined || child === false) return;
-            node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
-        });
-        return node;
-    }
+    const { DEFAULT_EMOJI, EMOJI_SET, normalize, firstGrapheme, el, FolderStore } = window.WAFoldersCore;
 
     function icon(name) {
         return el('i', { className: 'fas fa-' + name, 'aria-hidden': 'true' });
-    }
-
-    function normalize(text) {
-        return (text || '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    }
-
-    function firstGrapheme(text) {
-        const value = (text || '').trim();
-        if (!value) return '';
-        if (typeof Intl !== 'undefined' && Intl.Segmenter) {
-            const segment = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)[Symbol.iterator]().next();
-            return segment.done ? '' : segment.value.segment;
-        }
-        return Array.from(value)[0];
     }
 
     class GroupFolders {
         constructor(options) {
             this.request = options.request;          // (data) => Promise<response>
             this.log = options.log || (() => {});    // (message, type) => void
-            this.state = { folders: [], groupCache: {} };
+            this.store = new FolderStore();
             this.groups = [];                        // grupos vivos vindos do WhatsApp Web
             this.groupsLoaded = false;
             this.loadingGroups = false;
@@ -69,82 +22,51 @@
             this.editing = null;                     // { folderId|null, emoji, name }
             this.picking = null;                     // { folderId, selected:Set, filter, onlyUnfiled }
 
-            this.root = document.getElementById('folders');
             this.listEl = document.getElementById('foldersList');
             this.hintEl = document.getElementById('foldersHint');
             this.editModal = document.getElementById('folderEditModal');
             this.pickModal = document.getElementById('groupPickerModal');
         }
 
+        get state() {
+            return this.store.state;
+        }
+
         async init() {
-            await this.load();
-            this.bindStaticEvents();
-            this.render();
-
-            chrome.storage.onChanged.addListener((changes, area) => {
-                if (area === 'local' && changes[STORAGE_KEY] && changes[STORAGE_KEY].newValue) {
-                    this.state = this.sanitize(changes[STORAGE_KEY].newValue);
-                    this.render();
-                }
-            });
-        }
-
-        // ---------- Persistência ----------
-
-        sanitize(raw) {
-            const value = raw && typeof raw === 'object' ? raw : {};
-            const folders = Array.isArray(value.folders) ? value.folders : [];
-            return {
-                folders: folders
-                    .filter(f => f && typeof f === 'object')
-                    .map(f => ({
-                        id: typeof f.id === 'string' ? f.id : createId(),
-                        name: (typeof f.name === 'string' && f.name.trim()) ? f.name.trim().slice(0, 60) : 'Sem nome',
-                        emoji: (typeof f.emoji === 'string' && f.emoji.trim()) ? f.emoji.trim() : DEFAULT_EMOJI,
-                        groupIds: Array.isArray(f.groupIds) ? [...new Set(f.groupIds.filter(id => typeof id === 'string'))] : [],
-                        collapsed: Boolean(f.collapsed),
-                        createdAt: f.createdAt || Date.now()
-                    })),
-                groupCache: value.groupCache && typeof value.groupCache === 'object' ? value.groupCache : {}
-            };
-        }
-
-        async load() {
+            this.store.subscribe(() => this.render());
             try {
-                const result = await chrome.storage.local.get([STORAGE_KEY]);
-                this.state = this.sanitize(result[STORAGE_KEY]);
+                await this.store.load();
             } catch (error) {
                 console.error('Erro ao carregar pastas:', error);
             }
+            this.bindStaticEvents();
+            this.render();
         }
 
-        async save() {
+        async persist(action) {
             try {
-                await chrome.storage.local.set({ [STORAGE_KEY]: this.state });
+                return await action();
             } catch (error) {
                 console.error('Erro ao salvar pastas:', error);
                 this.log('Não foi possível salvar as pastas: ' + error.message, 'error');
+                return null;
             }
         }
 
         exportData() {
-            return JSON.parse(JSON.stringify(this.state));
+            return this.store.exportData();
         }
 
         async importData(data) {
-            this.state = this.sanitize(data);
-            await this.save();
-            this.render();
+            await this.persist(() => this.store.replaceAll(data));
         }
 
         async clear() {
-            this.state = { folders: [], groupCache: {} };
-            await this.save();
-            this.render();
+            await this.persist(() => this.store.replaceAll({}));
         }
 
         getFolder(id) {
-            return this.state.folders.find(f => f.id === id);
+            return this.store.getFolder(id);
         }
 
         // ---------- Grupos do WhatsApp Web ----------
@@ -160,7 +82,7 @@
                     this.groups = response.groups;
                     this.groupsLoaded = true;
                     this.lastError = null;
-                    this.updateCache(response.groups);
+                    this.persist(() => this.store.updateCache(response.groups));
                     if (!silent) this.log(`${response.groups.length} grupos carregados para as pastas`, 'success');
                 } else {
                     throw new Error((response && response.error) || 'Sem resposta do WhatsApp Web');
@@ -174,33 +96,13 @@
             }
         }
 
-        updateCache(groups) {
-            let changed = false;
-            groups.forEach(group => {
-                const cached = this.state.groupCache[group.id];
-                if (!cached || cached.name !== group.name) {
-                    this.state.groupCache[group.id] = { name: group.name };
-                    changed = true;
-                }
-            });
-            // Só guarda no cache os grupos que estão em alguma pasta.
-            const used = new Set(this.state.folders.flatMap(f => f.groupIds));
-            Object.keys(this.state.groupCache).forEach(id => {
-                if (!used.has(id)) {
-                    delete this.state.groupCache[id];
-                    changed = true;
-                }
-            });
-            if (changed) this.save();
-        }
-
         // Atualização ao vivo vinda do inject.js (não lidas, nome do grupo).
         handleGroupUpdate(update) {
             if (!update || !update.id) return;
             const group = this.groups.find(g => g.id === update.id);
             if (group) {
                 Object.assign(group, update);
-            } else if (this.groupsLoaded && update.isGroup !== false && update.name) {
+            } else if (this.groupsLoaded && update.name) {
                 this.groups.push(update);
             }
             this.render();
@@ -223,78 +125,6 @@
             } catch (error) {
                 this.log(`Não foi possível abrir "${info.name}": ${error.message}`, 'error');
             }
-        }
-
-        // ---------- Ações nas pastas ----------
-
-        async createFolder(name, emoji) {
-            const folder = {
-                id: createId(),
-                name: name.trim().slice(0, 60),
-                emoji: emoji || DEFAULT_EMOJI,
-                groupIds: [],
-                collapsed: false,
-                createdAt: Date.now()
-            };
-            this.state.folders.push(folder);
-            await this.save();
-            this.render();
-            this.log(`Pasta criada: ${folder.emoji} ${folder.name}`, 'success');
-            return folder;
-        }
-
-        async updateFolder(id, changes) {
-            const folder = this.getFolder(id);
-            if (!folder) return;
-            Object.assign(folder, changes);
-            await this.save();
-            this.render();
-        }
-
-        async deleteFolder(id) {
-            const folder = this.getFolder(id);
-            if (!folder) return;
-            this.state.folders = this.state.folders.filter(f => f.id !== id);
-            await this.save();
-            this.render();
-            this.log(`Pasta excluída: ${folder.emoji} ${folder.name}`);
-        }
-
-        async removeGroup(folderId, groupId) {
-            const folder = this.getFolder(folderId);
-            if (!folder) return;
-            folder.groupIds = folder.groupIds.filter(id => id !== groupId);
-            await this.save();
-            this.render();
-        }
-
-        async setFolderGroups(folderId, groupIds) {
-            const folder = this.getFolder(folderId);
-            if (!folder) return;
-            // Mantém a ordem dos que já estavam e acrescenta os novos no fim.
-            const wanted = new Set(groupIds);
-            const kept = folder.groupIds.filter(id => wanted.has(id));
-            const added = groupIds.filter(id => !folder.groupIds.includes(id));
-            folder.groupIds = [...kept, ...added];
-            this.groups.filter(g => wanted.has(g.id)).forEach(g => {
-                this.state.groupCache[g.id] = { name: g.name };
-            });
-            await this.save();
-            this.render();
-            this.log(`${folder.emoji} ${folder.name}: ${folder.groupIds.length} grupo(s)`, 'success');
-        }
-
-        async moveFolder(dragId, targetId, after) {
-            if (dragId === targetId) return;
-            const folders = this.state.folders;
-            const from = folders.findIndex(f => f.id === dragId);
-            if (from < 0) return;
-            const [moved] = folders.splice(from, 1);
-            let to = folders.findIndex(f => f.id === targetId);
-            if (to < 0) to = folders.length;
-            folders.splice(after ? to + 1 : to, 0, moved);
-            await this.save();
-            this.render();
         }
 
         // ---------- Render ----------
@@ -394,7 +224,7 @@
                 title: 'Clique para abrir ou fechar. Arraste para reordenar.',
                 onclick: (e) => {
                     if (e.target.closest('button')) return;
-                    this.updateFolder(folder.id, { collapsed: !folder.collapsed });
+                    this.persist(() => this.store.updateFolder(folder.id, { collapsed: !folder.collapsed }));
                 }
             }, [
                 el('span', { className: 'folder-chevron' }, icon(folder.collapsed ? 'chevron-right' : 'chevron-down')),
@@ -416,6 +246,8 @@
                 }, icon('pen'))
             ]);
 
+            const card = el('div', { className: 'folder-card' + (folder.collapsed ? ' collapsed' : ''), dataset: { id: folder.id } }, [header]);
+
             header.addEventListener('dragstart', (e) => {
                 this.dragFolderId = folder.id;
                 e.dataTransfer.effectAllowed = 'move';
@@ -427,8 +259,6 @@
                 card.classList.remove('dragging');
                 this.listEl.querySelectorAll('.drop-before, .drop-after').forEach(n => n.classList.remove('drop-before', 'drop-after'));
             });
-
-            const card = el('div', { className: 'folder-card' + (folder.collapsed ? ' collapsed' : ''), dataset: { id: folder.id } }, [header]);
 
             card.addEventListener('dragover', (e) => {
                 if (!this.dragFolderId || this.dragFolderId === folder.id) return;
@@ -443,7 +273,10 @@
                 e.preventDefault();
                 const after = card.classList.contains('drop-after');
                 card.classList.remove('drop-before', 'drop-after');
-                if (this.dragFolderId) this.moveFolder(this.dragFolderId, folder.id, after);
+                if (this.dragFolderId) {
+                    const dragId = this.dragFolderId;
+                    this.persist(() => this.store.moveFolder(dragId, folder.id, after));
+                }
             });
 
             if (!folder.collapsed) {
@@ -483,7 +316,7 @@
                     className: 'group-remove-btn',
                     title: 'Tirar da pasta',
                     'aria-label': `Tirar ${group.name} da pasta`,
-                    onclick: () => this.removeGroup(folder.id, group.id)
+                    onclick: () => this.persist(() => this.store.removeGroup(folder.id, group.id))
                 }, icon('xmark'))
             ]);
         }
@@ -535,8 +368,7 @@
             document.querySelectorAll('#emojiGrid .emoji-option').forEach(btn => {
                 btn.classList.toggle('selected', btn.textContent === this.editing.emoji);
             });
-            const saveBtn = document.getElementById('folderEditSave');
-            saveBtn.disabled = !this.editing.name.trim();
+            document.getElementById('folderEditSave').disabled = !this.editing.name.trim();
         }
 
         async saveEditor() {
@@ -549,12 +381,15 @@
             this.closeModal(this.editModal);
 
             if (folderId) {
-                await this.updateFolder(folderId, { name: name.slice(0, 60), emoji });
+                await this.persist(() => this.store.updateFolder(folderId, { name, emoji }));
                 this.log(`Pasta atualizada: ${emoji} ${name}`, 'success');
             } else {
-                const folder = await this.createFolder(name, emoji);
-                // Já abre a seleção de grupos para a pasta nova.
-                this.openPicker(folder.id);
+                const folder = await this.persist(() => this.store.createFolder(name, emoji));
+                if (folder) {
+                    this.log(`Pasta criada: ${folder.emoji} ${folder.name}`, 'success');
+                    // Já abre a seleção de grupos para a pasta nova.
+                    this.openPicker(folder.id);
+                }
             }
         }
 
@@ -574,7 +409,8 @@
             btn.dataset.confirm = '';
             btn.replaceChildren(icon('trash'), ' Excluir pasta');
             this.closeModal(this.editModal);
-            this.deleteFolder(folder.id);
+            this.persist(() => this.store.deleteFolder(folder.id));
+            this.log(`Pasta excluída: ${folder.emoji} ${folder.name}`);
         }
 
         // ---------- Modal: escolher grupos ----------
@@ -672,7 +508,8 @@
         async savePicker() {
             const { folderId, selected } = this.picking;
             this.closeModal(this.pickModal);
-            await this.setFolderGroups(folderId, [...selected]);
+            const folder = await this.persist(() => this.store.setFolderGroups(folderId, [...selected], this.groups));
+            if (folder) this.log(`${folder.emoji} ${folder.name}: ${folder.groupIds.length} grupo(s)`, 'success');
         }
 
         // ---------- Modais ----------

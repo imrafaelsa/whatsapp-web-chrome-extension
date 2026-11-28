@@ -83,6 +83,11 @@
         if (event.source !== window) return;
 
         if (event.data.type && event.data.type === 'FROM_INJECT_SCRIPT') {
+            // Answers to the folders UI inside WhatsApp Web (wa-folders.js) stay in the page
+            const payload = event.data.payload;
+            if (payload && typeof payload.requestId === 'string' && payload.requestId.startsWith('local_')) {
+                return;
+            }
             // Forward to background script
             sendToBackground({
                 action: 'whatsapp_event',

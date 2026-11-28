@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-11-28
+
+### Added
+- **Pastas dentro do WhatsApp Web** (`wa-folders.js`, `wa-folders.css`): a folder bar above the chat list; opening a folder replaces the list with that folder's groups (time, unread, open on click); folder button in the chat header to put the open group into folders or create a folder with it; right-click a folder to edit name/emoji or delete; follows WhatsApp's light/dark theme; floating panel fallback if the chat list (`#pane-side`) is not found.
+- `get_active_chat` command and `active_chat` event in the page integration.
+
+### Changed
+- Folder data and rules moved to `folders-core.js`, shared by the side panel and the WhatsApp Web UI (same `chrome.storage.local` key, changes show up in both at once).
+- On install/update, the content scripts are injected into WhatsApp Web tabs that are already open; on install a new WhatsApp tab is opened only if none exists (a second one disconnects the first).
+
 ## [1.2.0] - 2026-11-28
 
 ### Added
