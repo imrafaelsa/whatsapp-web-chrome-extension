@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WhatsApp Web.js Manager</title>
     <link rel="stylesheet" href="sidebar.css">
+    <link rel="stylesheet" href="folders.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body>
@@ -26,6 +27,10 @@
             <button class="tab-button active" data-tab="dashboard">
                 <i class="fas fa-tachometer-alt"></i>
                 <span>Dashboard</span>
+            </button>
+            <button class="tab-button" data-tab="folders">
+                <i class="fas fa-folder"></i>
+                <span>Pastas</span>
             </button>
             <button class="tab-button" data-tab="messages">
                 <i class="fas fa-comments"></i>
@@ -106,6 +111,24 @@
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <!-- Folders Tab -->
+            <div class="tab-content" id="folders">
+                <div class="folders-header">
+                    <h3>Pastas de grupos</h3>
+                    <div class="folders-header-actions">
+                        <button class="refresh-btn" id="reloadGroupsBtn" title="Recarregar grupos do WhatsApp Web" aria-label="Recarregar grupos do WhatsApp Web">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                        <button class="folder-primary-btn" id="newFolderBtn">
+                            <i class="fas fa-folder-plus"></i>
+                            Nova pasta
+                        </button>
+                    </div>
+                </div>
+                <div class="folders-hint" id="foldersHint" hidden></div>
+                <div class="folders-list" id="foldersList"></div>
             </div>
 
             <!-- Messages Tab -->
@@ -294,6 +317,58 @@
         </div>
     </div>
 
+    <!-- Modal: criar / editar pasta -->
+    <div class="folder-modal" id="folderEditModal" hidden>
+        <div class="folder-modal-box" role="dialog" aria-modal="true" aria-labelledby="folderEditTitle">
+            <div class="folder-modal-header" id="folderEditTitle">Nova pasta</div>
+            <div class="folder-modal-body">
+                <label class="folder-field-label" for="folderNameInput">Nome</label>
+                <div class="folder-name-row">
+                    <span class="folder-emoji-preview" id="folderEmojiPreview">📁</span>
+                    <input type="text" class="folder-text-input" id="folderNameInput" maxlength="60" placeholder="Ex.: Clientes, Família, Trabalho" autocomplete="off">
+                </div>
+
+                <span class="folder-field-label">Emoji</span>
+                <div class="emoji-grid" id="emojiGrid"></div>
+                <div class="emoji-custom-row">
+                    <input type="text" class="folder-text-input" id="folderEmojiInput" placeholder="😀" aria-label="Outro emoji">
+                    <span>Outro emoji: cole aqui ou use Win + .</span>
+                </div>
+            </div>
+            <div class="folder-modal-footer">
+                <button class="folder-danger-btn" id="folderEditDelete" hidden>
+                    <i class="fas fa-trash"></i>
+                    Excluir pasta
+                </button>
+                <button class="folder-secondary-btn" id="folderEditCancel">Cancelar</button>
+                <button class="folder-primary-btn" id="folderEditSave">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: escolher grupos da pasta -->
+    <div class="folder-modal" id="groupPickerModal" hidden>
+        <div class="folder-modal-box" role="dialog" aria-modal="true" aria-labelledby="groupPickerTitle">
+            <div class="folder-modal-header" id="groupPickerTitle">Grupos</div>
+            <div class="picker-toolbar">
+                <input type="text" class="folder-text-input" id="groupPickerSearch" placeholder="Buscar grupo..." autocomplete="off">
+                <div class="picker-options">
+                    <label>
+                        <input type="checkbox" id="groupPickerUnfiled">
+                        Só grupos sem pasta
+                    </label>
+                    <span id="groupPickerCount">0 selecionado(s)</span>
+                </div>
+            </div>
+            <div class="picker-list" id="groupPickerList"></div>
+            <div class="folder-modal-footer">
+                <button class="folder-secondary-btn" id="groupPickerCancel">Cancelar</button>
+                <button class="folder-primary-btn" id="groupPickerSave">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="folders.js"></script>
     <script src="sidebar.js"></script>
 </body>
 </html>

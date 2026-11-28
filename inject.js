@@ -4,6 +4,21 @@
 (function() {
     'use strict';
 
+    // The content script can inject this file again (extension reload, SPA navigation).
+    // Keep a single integration per page, otherwise every command is answered twice.
+    if (window.whatsappIntegration) {
+        return;
+    }
+
+    // WhatsApp Web exposes its modules through a global require(); missing modules throw.
+    function safeRequire(name) {
+        try {
+            return typeof window.require === 'function' ? window.require(name) : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
     // Import whatsapp-web.js utilities (adapted for Chrome extension)
     const { Store, Utils, Constants } = (() => {
         // Constants from whatsapp-web.js
@@ -106,22 +121,37 @@
             this.waitForWhatsAppWeb();
         }
 
+        // WhatsApp Web can take a while to load (QR code, slow connection), so keep
+        // polling for its collections instead of giving up after a fixed time.
         waitForWhatsAppWeb() {
-            const checkInterval = setInterval(() => {
-                if (window.Store || window.require) {
-                    clearInterval(checkInterval);
-                    this.initializeIntegration();
-                }
-            }, 1000);
+            const startedAt = Date.now();
+            let failureReported = false;
 
-            // Timeout after 30 seconds
-            setTimeout(() => {
-                clearInterval(checkInterval);
-                if (!this.isInitialized) {
-                    console.warn('WhatsApp Web not detected after 30 seconds');
+            const check = () => {
+                if (this.isWhatsAppReady()) {
+                    this.initializeIntegration();
+                    return;
+                }
+                const elapsed = Date.now() - startedAt;
+                if (!failureReported && elapsed > 60000) {
+                    failureReported = true;
+                    console.warn('WhatsApp Web not detected after 60 seconds, still waiting');
                     this.sendToExtension('integration_failed', { error: 'WhatsApp Web not detected' });
                 }
-            }, 30000);
+                if (elapsed < 10 * 60 * 1000) {
+                    setTimeout(check, 1000);
+                }
+            };
+
+            check();
+        }
+
+        isWhatsAppReady() {
+            if (window.Store && window.Store.Chat) {
+                return true;
+            }
+            const collections = safeRequire('WAWebCollections');
+            return Boolean(collections && collections.Chat);
         }
 
         initializeIntegration() {
@@ -150,8 +180,8 @@
                 this.Store = window.Store;
             } else if (window.require) {
                 try {
-                    // Use basic WhatsApp Web collections
-                    this.Store = window.require('WAWebCollections');
+                    // Use basic WhatsApp Web collections (copied, so WhatsApp's own module object is not modified)
+                    this.Store = Object.assign({}, window.require('WAWebCollections'));
                     
                     // Add essential modules if available
                     try {
@@ -261,7 +291,7 @@
                 } catch (e) {
                     console.warn('Could not initialize WhatsApp Store:', e);
                     // Fallback to basic store
-                    this.Store = window.require('WAWebCollections');
+                    this.Store = Object.assign({}, safeRequire('WAWebCollections'));
                 }
             }
         }
@@ -366,7 +396,152 @@
             if (this.Store && this.Store.Chat) {
                 this.Store.Chat.on('add', (chat) => {
                     this.sendToExtension('chat_added', { chat: this.serializeChat(chat) });
+                    if (this.isGroupChat(chat)) {
+                        this.queueGroupUpdate(chat);
+                    }
                 });
+
+                // Live unread counts and renames for the folders tab
+                const onGroupChange = (chat) => {
+                    if (this.isGroupChat(chat)) {
+                        this.queueGroupUpdate(chat);
+                    }
+                };
+                ['change:unreadCount', 'change:formattedTitle', 'change:name', 'change:t'].forEach(event => {
+                    this.Store.Chat.on(event, onGroupChange);
+                });
+            }
+        }
+
+        // ---------- Group folders support ----------
+
+        getChatCollection() {
+            if (this.Store && this.Store.Chat) {
+                return this.Store.Chat;
+            }
+            const collections = safeRequire('WAWebCollections');
+            return collections ? collections.Chat : null;
+        }
+
+        isGroupChat(chat) {
+            if (!chat) return false;
+            try {
+                if (chat.isGroup === true) return true;
+                if (chat.id && typeof chat.id.isGroup === 'function') return chat.id.isGroup();
+                return Boolean(chat.id && chat.id.server === 'g.us');
+            } catch (error) {
+                return false;
+            }
+        }
+
+        serializeGroup(chat) {
+            const id = chat.id && (chat.id._serialized || String(chat.id));
+            let name = '';
+            try {
+                name = chat.formattedTitle || chat.name || (chat.contact && (chat.contact.name || chat.contact.formattedName)) || '';
+            } catch (error) {
+                name = '';
+            }
+
+            let pic = null;
+            try {
+                const collections = safeRequire('WAWebCollections');
+                const thumb = collections && collections.ProfilePicThumb ? collections.ProfilePicThumb.get(id) : null;
+                const url = thumb && (thumb.eurl || thumb.imgFull || thumb.img);
+                if (typeof url === 'string' && url.startsWith('https://')) {
+                    pic = url;
+                }
+            } catch (error) {
+                pic = null;
+            }
+
+            return {
+                id,
+                name: name || (chat.id && chat.id.user) || id,
+                unreadCount: chat.unreadCount > 0 ? chat.unreadCount : 0,
+                timestamp: chat.t || 0,
+                archived: Boolean(chat.archive),
+                pic
+            };
+        }
+
+        queueGroupUpdate(chat) {
+            if (!this.pendingGroupUpdates) {
+                this.pendingGroupUpdates = new Map();
+            }
+            const group = this.serializeGroup(chat);
+            this.pendingGroupUpdates.set(group.id, group);
+
+            if (this.groupUpdateTimer) return;
+            this.groupUpdateTimer = setTimeout(() => {
+                const updates = [...this.pendingGroupUpdates.values()];
+                this.pendingGroupUpdates.clear();
+                this.groupUpdateTimer = null;
+                this.sendToExtension('groups_updated', { groups: updates });
+            }, 400);
+        }
+
+        getGroups(requestId) {
+            try {
+                const chats = this.getChatCollection();
+                if (!chats) {
+                    throw new Error('WhatsApp Web ainda não carregou as conversas');
+                }
+                const groups = chats.getModelsArray()
+                    .filter(chat => this.isGroupChat(chat))
+                    .map(chat => this.serializeGroup(chat))
+                    .filter(group => group.id);
+
+                this.sendToExtension('groups_data', { success: true, groups }, requestId);
+            } catch (error) {
+                console.error('Error getting groups:', error);
+                this.sendToExtension('groups_data', { success: false, error: error.message }, requestId);
+            }
+        }
+
+        async openChat(chatId, requestId) {
+            try {
+                if (!chatId) {
+                    throw new Error('Chat ID is required');
+                }
+                const chats = this.getChatCollection();
+                if (!chats) {
+                    throw new Error('WhatsApp Web ainda não carregou as conversas');
+                }
+
+                const widFactory = safeRequire('WAWebWidFactory');
+                const wid = widFactory ? widFactory.createWid(chatId) : chatId;
+                let chat = chats.get(wid) || chats.get(chatId);
+                if (!chat && typeof chats.find === 'function') {
+                    chat = await chats.find(wid);
+                }
+                if (!chat) {
+                    throw new Error('Grupo não encontrado (você ainda participa dele?)');
+                }
+
+                const cmdModule = safeRequire('WAWebCmd');
+                const Cmd = cmdModule && cmdModule.Cmd;
+                if (!Cmd) {
+                    throw new Error('Não foi possível abrir conversas nesta versão do WhatsApp Web');
+                }
+
+                // The argument shape changed across WhatsApp Web versions: try the newer one first.
+                if (typeof Cmd.openChatBottom === 'function') {
+                    try {
+                        await Cmd.openChatBottom({ chat });
+                    } catch (error) {
+                        await Cmd.openChatBottom(chat);
+                    }
+                } else if (typeof Cmd.openChatAt === 'function') {
+                    await Cmd.openChatAt({ chat });
+                } else {
+                    throw new Error('Não foi possível abrir conversas nesta versão do WhatsApp Web');
+                }
+
+                this.sendToExtension('open_chat_result', { success: true, chatId }, requestId);
+            } catch (error) {
+                console.error('Error opening chat:', error);
+                this.sendToExtension('open_chat_result', { success: false, error: error.message, chatId }, requestId);
             }
         }
 
@@ -440,9 +615,18 @@
 
         // Command handlers
         handleExtensionMessage(message) {
-            const { type, data } = message.payload;
-            
+            // The content script sends a flat payload ({ type, chatId, ... }); older callers nested it in `data`.
+            const payload = message.payload || {};
+            const { type, requestId } = payload;
+            const data = payload.data && typeof payload.data === 'object' ? payload.data : payload;
+
             switch (type) {
+                case 'get_groups':
+                    this.getGroups(requestId);
+                    break;
+                case 'open_chat':
+                    this.openChat(data.chatId, requestId);
+                    break;
                 case 'get_contacts':
                     this.getContacts();
                     break;
@@ -652,6 +836,13 @@
         }
 
         getConnectionState() {
+            // Read the live socket state; the change:state listener alone misses the initial state
+            const socketModule = safeRequire('WAWebSocketModel');
+            const socketState = socketModule && socketModule.Socket && socketModule.Socket.state;
+            if (socketState) {
+                this.currentState = socketState;
+                this.isConnected = socketState === 'CONNECTED';
+            }
             this.sendToExtension('connection_state', {
                 isConnected: this.isConnected,
                 state: this.currentState,
@@ -667,10 +858,14 @@
             }
         }
 
-        sendToExtension(type, data) {
+        sendToExtension(type, data, requestId) {
+            const payload = { type, data };
+            if (requestId) {
+                payload.requestId = requestId;
+            }
             window.postMessage({
                 type: 'FROM_INJECT_SCRIPT',
-                payload: { type, data }
+                payload
             }, '*');
         }
     }

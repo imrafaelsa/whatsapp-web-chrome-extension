@@ -24,8 +24,32 @@ class WhatsAppSidebar {
     init() {
         this.loadSettings();
         this.setupEventListeners();
+        this.initFolders();
         this.checkConnection();
         this.addActivity('Sidebar initialized');
+    }
+
+    async initFolders() {
+        if (typeof window.GroupFolders !== 'function') return;
+
+        this.folders = new window.GroupFolders({
+            request: (data) => this.sendToBackground({ action: 'execute_script', data }),
+            log: (message, type) => this.addActivity(message, type)
+        });
+        await this.folders.init();
+
+        // Reopen the tab the user was on last time
+        try {
+            const { lastTab } = await chrome.storage.local.get(['lastTab']);
+            if (lastTab && document.getElementById(lastTab)) {
+                this.switchTab(lastTab, { silent: true });
+            }
+        } catch (error) {
+            console.warn('Could not restore last tab:', error);
+        }
+
+        // Try to read the groups right away; it fails quietly if WhatsApp Web isn't open yet
+        this.folders.loadGroups({ silent: true });
     }
 
     setupEventListeners() {
@@ -74,7 +98,7 @@ class WhatsAppSidebar {
         });
     }
 
-    switchTab(tabName) {
+    switchTab(tabName, { silent = false } = {}) {
         // Update tab buttons
         document.querySelectorAll('.tab-button').forEach(button => {
             button.classList.remove('active');
@@ -88,7 +112,15 @@ class WhatsAppSidebar {
         document.getElementById(tabName).classList.add('active');
 
         this.currentTab = tabName;
-        this.addActivity(`Switched to ${tabName} tab`);
+        chrome.storage.local.set({ lastTab: tabName }).catch(() => {});
+
+        if (tabName === 'folders' && this.folders && !this.folders.groupsLoaded) {
+            this.folders.loadGroups({ silent: true });
+        }
+
+        if (!silent) {
+            this.addActivity(`Switched to ${tabName} tab`);
+        }
     }
 
     async checkConnection() {
@@ -438,6 +470,7 @@ class WhatsAppSidebar {
             chats: this.data.chats,
             messages: this.data.messages,
             settings: this.settings,
+            groupFolders: this.folders ? this.folders.exportData() : undefined,
             exportDate: new Date().toISOString()
         };
 
@@ -470,7 +503,8 @@ class WhatsAppSidebar {
                 if (importData.chats) this.data.chats = importData.chats;
                 if (importData.messages) this.data.messages = importData.messages;
                 if (importData.settings) this.settings = importData.settings;
-                
+                if (importData.groupFolders && this.folders) await this.folders.importData(importData.groupFolders);
+
                 this.updateContactsList();
                 this.updateMessagesList();
                 this.updateChatsFilter();
@@ -506,7 +540,8 @@ class WhatsAppSidebar {
         this.updateChatsFilter();
         this.updateStats();
         this.updateActivityList();
-        
+
+        if (this.folders) await this.folders.clear();
         await this.saveSettings();
         this.addActivity('All data cleared');
     }
@@ -672,45 +707,17 @@ class WhatsAppSidebar {
         }
     }
 
+    // One request, one response. (The previous port-based version resolved only the first
+    // promise, so every later request from the side panel hung forever.)
     async sendToBackground(message) {
         return new Promise((resolve, reject) => {
-            // Try to connect to background script via port first
-            if (!this.backgroundPort) {
-                try {
-                    this.backgroundPort = chrome.runtime.connect({ name: 'sidebar' });
-                    
-                    this.backgroundPort.onMessage.addListener((response) => {
-                        if (response.type === 'script_response') {
-                            resolve(response.data);
-                        } else if (response.type === 'connection_status') {
-                            resolve(response.data);
-                        } else if (response.type === 'whatsapp_opened') {
-                            resolve(response.data);
-                        } else if (response.type === 'error') {
-                            reject(new Error(response.data.error));
-                        }
-                    });
-                    
-                    this.backgroundPort.onDisconnect.addListener(() => {
-                        this.backgroundPort = null;
-                    });
-                } catch (error) {
-                    console.warn('Port connection failed, falling back to sendMessage:', error);
+            chrome.runtime.sendMessage(message, (response) => {
+                if (chrome.runtime.lastError) {
+                    reject(new Error(chrome.runtime.lastError.message));
+                } else {
+                    resolve(response || {});
                 }
-            }
-            
-            // Send message via port if available, otherwise use sendMessage
-            if (this.backgroundPort) {
-                this.backgroundPort.postMessage(message);
-            } else {
-                chrome.runtime.sendMessage(message, (response) => {
-                    if (chrome.runtime.lastError) {
-                        reject(new Error(chrome.runtime.lastError.message));
-                    } else {
-                        resolve(response);
-                    }
-                });
-            }
+            });
         });
     }
 
@@ -722,6 +729,13 @@ class WhatsAppSidebar {
                 case 'integration_ready':
                     this.updateConnectionStatus(true, 'connected');
                     this.addActivity('WhatsApp Web integration ready');
+                    if (this.folders) this.folders.loadGroups({ silent: true });
+                    break;
+
+                case 'groups_updated':
+                    if (this.folders && data && Array.isArray(data.groups)) {
+                        data.groups.forEach(group => this.folders.handleGroupUpdate(group));
+                    }
                     break;
                     
                 case 'integration_failed':

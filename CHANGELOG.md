@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-11-28
+
+### Added
+- **Pastas de grupos**: new "Pastas" side panel tab to group WhatsApp groups into folders with an editable name and emoji, open a group in WhatsApp Web with one click, live unread counts per folder, drag to reorder, and folders included in Export/Import.
+- `get_groups` and `open_chat` commands in the page integration, plus live `groups_updated` events.
+
+### Fixed
+- Icons were SVG files saved as `.png`, so Chrome refused to load the extension; they are real PNGs now (`icons/icon.svg` keeps the source).
+- Clicking the toolbar icon opened a popup whose script (`scripts/popup.js`) does not exist; it now opens the side panel.
+- Side panel requests after the first one never resolved (port listener kept the first promise only).
+- Content script never answered requests: the listener did not keep the channel open and response names did not match.
+- Commands lost their parameters on the way to the page (`payload.data` was always undefined).
+- The integration gave up if WhatsApp Web took more than 30 s to load, and could run twice after a re-injection.
+- The service worker reopened WhatsApp Web on every restart and retried content-script injection forever; it now finds the existing tab and retries once (`scripting` permission added).
+- The build skipped the side panel files.
+
 ## [1.1.0] - 2024-12-19
 
 ### 🚀 Major Improvements

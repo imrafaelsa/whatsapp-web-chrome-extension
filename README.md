@@ -2,6 +2,24 @@
 
 A comprehensive and modern Chrome extension that provides a powerful interface for managing WhatsApp Web through the whatsapp-web.js library. This extension integrates directly with WhatsApp Web in your browser, offering advanced features for message management, contact handling, and automation.
 
+## 📁 Pastas de grupos (neste fork)
+
+Organize seus grupos do WhatsApp em pastas, cada uma com nome e emoji próprios.
+
+- **Criar pasta**: aba **Pastas** → **Nova pasta**, escolha um nome e um emoji (da grade ou qualquer outro, colando ou usando `Win + .`).
+- **Editar**: o lápis na pasta muda nome e emoji; a exclusão fica no mesmo lugar e pede confirmação.
+- **Colocar grupos**: o `+` na pasta abre a lista dos seus grupos, com busca (ignora acentos) e o filtro "Só grupos sem pasta". Um grupo pode estar em mais de uma pasta.
+- **Usar**: clique num grupo para abri-lo no WhatsApp Web. Cada pasta mostra quantas mensagens não lidas tem, atualizado ao vivo.
+- **Organizar**: clique no nome da pasta para abrir ou fechar; arraste para mudar a ordem; o `×` tira o grupo da pasta.
+- **Backup**: as pastas ficam salvas neste navegador e entram no Export/Import da aba Settings.
+
+### Instalar
+1. Baixe este repositório (Code → Download ZIP) e descompacte, ou faça `git clone`.
+2. Abra `chrome://extensions`, ligue o **Modo do desenvolvedor** e clique em **Carregar sem compactação**, escolhendo a pasta do projeto.
+3. Abra o [WhatsApp Web](https://web.whatsapp.com) e clique no ícone da extensão: o painel lateral abre ao lado do WhatsApp.
+
+Se o WhatsApp Web já estava aberto antes de instalar a extensão, recarregue a aba dele uma vez.
+
 ## 🚀 Features
 
 ### Core Functionality

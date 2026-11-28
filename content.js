@@ -91,61 +91,76 @@
         }
     });
 
+    // Response event names sent by inject.js for commands that don't echo a requestId
+    const LEGACY_RESPONSE_TYPES = {
+        get_contacts: 'contacts_data',
+        get_chats: 'chats_data',
+        get_messages: 'messages_data',
+        send_message: 'message_sent',
+        send_message_to_user: 'message_sent',
+        get_chat: 'chat_data',
+        get_contact: 'contact_data',
+        mark_as_read: 'mark_as_read_result',
+        get_connection_state: 'connection_state'
+    };
+
+    let requestCounter = 0;
+
     // Listen for messages from extension
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-        if (!checkExtensionContext()) {
-            sendResponse({ success: false, error: 'Extension context invalid' });
-            return;
+        if (!message || message.action !== 'execute_script') {
+            return false;
         }
 
-        if (message.action === 'execute_script') {
-            if (injectScriptLoaded) {
-                // Script is loaded, send message directly
-                window.postMessage({
-                    type: 'FROM_EXTENSION',
-                    payload: message.data
-                }, '*');
-                
-                // Set up response listener
-                const responseListener = (event) => {
-                    if (event.source !== window) return;
-                    
-                    if (event.data.type && event.data.type === 'FROM_INJECT_SCRIPT') {
-                        const { type, data } = event.data.payload;
-                        
-                        // Check if this is a response to our request
-                        if (type === message.data.type + '_result' || 
-                            type === message.data.type + '_data' ||
-                            type === message.data.type + '_sent') {
-                            
-                            window.removeEventListener('message', responseListener);
-                            sendResponse(data);
-                        }
-                    }
-                };
-                
-                window.addEventListener('message', responseListener);
-                
-                // Set timeout for response
-                setTimeout(() => {
-                    window.removeEventListener('message', responseListener);
-                    if (!sendResponse.called) {
-                        sendResponse({ 
-                            success: false, 
-                            error: 'No response from WhatsApp Web' 
-                        });
-                    }
-                }, 15000); // 15 second timeout
-                
-            } else {
-                // Script not loaded yet, queue the message
-                messageQueue.push(message.data);
-                sendResponse({ 
-                    success: false, 
-                    error: 'WhatsApp Web integration not ready yet' 
-                });
-            }
+        if (!checkExtensionContext()) {
+            sendResponse({ success: false, error: 'Extension context invalid' });
+            return false;
         }
+
+        if (!injectScriptLoaded) {
+            sendResponse({
+                success: false,
+                error: 'WhatsApp Web integration not ready yet'
+            });
+            return false;
+        }
+
+        const command = message.data || {};
+        const requestId = 'req_' + Date.now().toString(36) + '_' + (++requestCounter);
+        const legacyType = LEGACY_RESPONSE_TYPES[command.type];
+        let finished = false;
+
+        const finish = (data) => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            window.removeEventListener('message', responseListener);
+            sendResponse(data);
+        };
+
+        const responseListener = (event) => {
+            if (event.source !== window || !event.data || event.data.type !== 'FROM_INJECT_SCRIPT') return;
+            const payload = event.data.payload || {};
+            const matches = payload.requestId
+                ? payload.requestId === requestId
+                : Boolean(legacyType) && payload.type === legacyType;
+            if (matches) {
+                finish(payload.data);
+            }
+        };
+
+        const timer = setTimeout(() => {
+            finish({ success: false, error: 'No response from WhatsApp Web' });
+        }, 15000);
+
+        window.addEventListener('message', responseListener);
+        window.postMessage({
+            type: 'FROM_EXTENSION',
+            payload: Object.assign({}, command, { requestId })
+        }, '*');
+
+        // Keep the channel open: the answer arrives asynchronously from the page.
+        return true;
     });
 
     // Inject script when page loads

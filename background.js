@@ -73,16 +73,49 @@ class WhatsAppBackgroundManager {
 
     async checkWhatsAppTab() {
         try {
-            const tabs = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' });
-            if (tabs.length > 0) {
-                this.whatsappTab = tabs[0].id;
+            // The MV3 service worker restarts often, so this runs many times per session.
+            // Only look for an existing tab here: opening one on every restart would keep
+            // reopening WhatsApp Web after the user closes it.
+            const tabId = await this.findWhatsAppTab();
+            if (tabId) {
                 this.checkConnection();
-            } else {
-                // No WhatsApp tab found, create one
-                this.openWhatsAppTab();
             }
         } catch (error) {
             console.error('Error checking WhatsApp tab:', error);
+        }
+    }
+
+    async findWhatsAppTab() {
+        if (this.whatsappTab) {
+            try {
+                const tab = await chrome.tabs.get(this.whatsappTab);
+                if (tab && tab.url && tab.url.startsWith('https://web.whatsapp.com/')) {
+                    return this.whatsappTab;
+                }
+            } catch (error) {
+                // Tab was closed
+            }
+            this.whatsappTab = null;
+        }
+
+        const tabs = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' });
+        if (tabs.length > 0) {
+            // Prefer a tab in the focused window, so the side panel talks to the WhatsApp next to it
+            const active = tabs.find(tab => tab.active) || tabs[0];
+            this.whatsappTab = active.id;
+        }
+        return this.whatsappTab;
+    }
+
+    async focusWhatsAppTab() {
+        if (!this.whatsappTab) return;
+        try {
+            const tab = await chrome.tabs.update(this.whatsappTab, { active: true });
+            if (tab && tab.windowId !== undefined) {
+                await chrome.windows.update(tab.windowId, { focused: true });
+            }
+        } catch (error) {
+            console.warn('Could not focus WhatsApp tab:', error);
         }
     }
 
@@ -204,9 +237,11 @@ class WhatsAppBackgroundManager {
         }
     }
 
-    async executeScript(command) {
+    async executeScript(command, isRetry = false) {
+        // The service worker may have restarted and lost the tab id
+        await this.findWhatsAppTab();
         if (!this.whatsappTab) {
-            throw new Error('WhatsApp tab not found');
+            throw new Error('Abra o WhatsApp Web (web.whatsapp.com) em uma aba');
         }
 
         try {
@@ -219,21 +254,26 @@ class WhatsAppBackgroundManager {
                 throw new Error(chrome.runtime.lastError.message);
             }
 
+            if (command && command.type === 'open_chat' && response && response.success) {
+                await this.focusWhatsAppTab();
+            }
+
             return response;
         } catch (error) {
             console.error('Error executing script:', error);
-            
-            // If content script is not ready, inject it
-            if (error.message.includes('Could not establish connection') || 
-                error.message.includes('Receiving end does not exist')) {
-                
+
+            // If content script is not ready (e.g. the tab was open before the extension was
+            // installed or reloaded), inject it and retry once.
+            if (!isRetry && (error.message.includes('Could not establish connection') ||
+                error.message.includes('Receiving end does not exist'))) {
+
                 await this.injectContentScript();
-                
-                // Retry after a short delay
-                await new Promise(resolve => setTimeout(resolve, 1000));
-                return await this.executeScript(command);
+
+                // Give the content script time to inject inject.js and WhatsApp to be detected
+                await new Promise(resolve => setTimeout(resolve, 2500));
+                return await this.executeScript(command, true);
             }
-            
+
             throw error;
         }
     }
